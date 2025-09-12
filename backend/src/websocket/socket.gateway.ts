@@ -12,9 +12,9 @@ import { Logger } from '@nestjs/common';
 
 @WebSocketGateway({
   cors: {
-    origin: 'http://localhost:5173',
+    origin: 'http://localhost:3000',
     methods: ['GET', 'POST'],
-    credentials: true,
+    credentials: false,
   },
 })
 export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {

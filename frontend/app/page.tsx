@@ -23,10 +23,10 @@ export default function Home() {
 
           {/* CTA Buttons */}
           <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-            <Link href="/game/new">
+            <Link href="/matchmaking">
               <Button size="lg" className="w-full sm:w-auto">
                 <Crown className="h-5 w-5 mr-2" />
-                Play Game
+                Quick Match
               </Button>
             </Link>
             <Link href="/custom">
@@ -103,10 +103,10 @@ export default function Home() {
           <div className="max-w-4xl mx-auto text-center">
             <h2 className="text-3xl font-bold mb-8 text-foreground">Ready to Break the Rules?</h2>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link href="/game/new">
+              <Link href="/matchmaking">
                 <Button size="lg" className="w-full sm:w-auto">
                   <Gamepad2 className="h-5 w-5 mr-2" />
-                  Start Playing Now
+                  Find Match Now
                 </Button>
               </Link>
               <Link href="/custom">

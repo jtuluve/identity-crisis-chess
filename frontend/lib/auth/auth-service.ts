@@ -1,6 +1,6 @@
 import Cookies from 'js-cookie'
 import axios from 'axios'
-import type { LoginRequest, RegisterRequest, AuthResponse, User } from './types'
+import type { LoginRequest, RegisterRequest, AuthResponse, User } from '@/types'
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 const ACCESS_TOKEN_KEY = 'access_token'

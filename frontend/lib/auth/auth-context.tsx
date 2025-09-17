@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { authService } from './auth-service'
-import type { User, AuthContextType, LoginRequest, RegisterRequest } from './types'
+import type { User, AuthContextType, LoginRequest, RegisterRequest } from '@/types'
 
 const AuthContext = createContext<AuthContextType | null>(null)
 

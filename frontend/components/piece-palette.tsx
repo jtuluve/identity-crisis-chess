@@ -4,41 +4,16 @@ import type React from "react"
 
 import { useCallback } from "react"
 import { cn } from "@/lib/utils"
-
-type PieceType = "king" | "queen" | "rook" | "bishop" | "knight" | "pawn"
-type PieceColor = "white" | "black"
-
-interface ChessPiece {
-  type: PieceType
-  color: PieceColor
-}
-
-const pieceSymbols: Record<PieceColor, Record<PieceType, string>> = {
-  white: {
-    king: "♔",
-    queen: "♕",
-    rook: "♖",
-    bishop: "♗",
-    knight: "♘",
-    pawn: "♙",
-  },
-  black: {
-    king: "♚",
-    queen: "♛",
-    rook: "♜",
-    bishop: "♝",
-    knight: "♞",
-    pawn: "♟",
-  },
-}
+import { PIECE_SYMBOLS } from "@/constants"
+import { ChessPiece, Turn, PieceType } from "@/types"
 
 const pieces: ChessPiece[] = [
-  { type: "king", color: "white" },
-  { type: "queen", color: "white" },
-  { type: "rook", color: "white" },
-  { type: "bishop", color: "white" },
-  { type: "knight", color: "white" },
-  { type: "pawn", color: "white" },
+  { type: PieceType.k, color: Turn.WHITE },
+  { type: PieceType.q, color: Turn.WHITE },
+  { type: PieceType.r, color: Turn.WHITE },
+  { type: PieceType.b, color: Turn.WHITE },
+  { type: PieceType.n, color: Turn.WHITE },
+  { type: PieceType.p, color: Turn.WHITE },
 ]
 
 export function PiecePalette() {
@@ -68,7 +43,7 @@ export function PiecePalette() {
           title={`${piece.color} ${piece.type}`}
         >
           <span className="select-none text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]">
-            {pieceSymbols[piece.color][piece.type]}
+            {PIECE_SYMBOLS[piece.color][piece.type]}
           </span>
         </div>
       ))}

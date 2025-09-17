@@ -4,37 +4,11 @@ import type React from "react"
 
 import { useState, useCallback } from "react"
 import { cn } from "@/lib/utils"
-
-type PieceType = "king" | "queen" | "rook" | "bishop" | "knight" | "pawn"
-type PieceColor = "white" | "black"
-
-interface ChessPiece {
-  type: PieceType
-  color: PieceColor
-}
+import { PIECE_SYMBOLS } from "@/constants"
+import { ChessPiece, Turn, PieceType } from "@/types"
 
 type BoardPosition = ChessPiece | null
 type Board = BoardPosition[][]
-
-// Chess piece Unicode symbols
-const pieceSymbols: Record<PieceColor, Record<PieceType, string>> = {
-  white: {
-    king: "♔",
-    queen: "♕",
-    rook: "♖",
-    bishop: "♗",
-    knight: "♘",
-    pawn: "♙",
-  },
-  black: {
-    king: "♚",
-    queen: "♛",
-    rook: "♜",
-    bishop: "♝",
-    knight: "♞",
-    pawn: "♟",
-  },
-}
 
 // Initial chess board setup
 const createInitialBoard = (): Board => {
@@ -44,16 +18,16 @@ const createInitialBoard = (): Board => {
 
   // Place pawns
   for (let col = 0; col < 8; col++) {
-    board[1][col] = { type: "pawn", color: "black" }
-    board[6][col] = { type: "pawn", color: "white" }
+    board[1][col] = { type: PieceType.p, color: Turn.BLACK }
+    board[6][col] = { type: PieceType.p, color: Turn.WHITE }
   }
 
   // Place other pieces
-  const pieceOrder: PieceType[] = ["rook", "knight", "bishop", "queen", "king", "bishop", "knight", "rook"]
+  const pieceOrder: PieceType[] = [PieceType.r, PieceType.n, PieceType.b, PieceType.q, PieceType.k, PieceType.b, PieceType.n, PieceType.r]
 
   for (let col = 0; col < 8; col++) {
-    board[0][col] = { type: pieceOrder[col], color: "black" }
-    board[7][col] = { type: pieceOrder[col], color: "white" }
+    board[0][col] = { type: pieceOrder[col], color: Turn.BLACK }
+    board[7][col] = { type: pieceOrder[col], color: Turn.WHITE }
   }
 
   return board
@@ -89,14 +63,14 @@ const Square = ({ piece, isLight, isHighlighted, onClick, onDragStart, onDragOve
         <span
           className={cn(
             "select-none transition-transform hover:scale-110",
-            piece.color === "white"
+            piece.color === Turn.WHITE
               ?  "text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]"
                 : "text-black drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]",
           )}
           draggable
           onDragStart={onDragStart}
         >
-          {pieceSymbols[piece.color][piece.type]}
+          {PIECE_SYMBOLS[piece.color][piece.type]}
         </span>
       )}
     </div>

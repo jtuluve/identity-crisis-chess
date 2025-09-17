@@ -5,10 +5,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
-
-type PieceType = "king" | "queen" | "rook" | "bishop" | "knight" | "pawn"
-type PieceColor = "white" | "black"
-
+import { PieceColor, PieceType } from "@/types"
+import { pieceSymbols } from "@/lib/constants"
 interface ChessPiece {
   type: PieceType
   color: PieceColor
@@ -16,36 +14,16 @@ interface ChessPiece {
 
 interface MoveDefinitionModalProps {
   piece: ChessPiece & { row: number; col: number }
-  existingMoves: Set<string> // New prop to load existing moves
+  existingMoves: Set<string>
   onSave: (allowedMoves: { row: number; col: number }[]) => void
   onClose: () => void
-}
-
-const pieceSymbols: Record<PieceColor, Record<PieceType, string>> = {
-  white: {
-    king: "♔",
-    queen: "♕",
-    rook: "♖",
-    bishop: "♗",
-    knight: "♘",
-    pawn: "♙",
-  },
-  black: {
-    king: "♚",
-    queen: "♛",
-    rook: "♜",
-    bishop: "♝",
-    knight: "♞",
-    pawn: "♟",
-  },
 }
 
 export function MoveDefinitionModal({ piece, existingMoves, onSave, onClose }: MoveDefinitionModalProps) {
   const [selectedMoves, setSelectedMoves] = useState<Set<string>>(new Set())
 
-  // Create 15x15 board for move definition
   const boardSize = 15
-  const centerPos = 7 // Center of 15x15 board
+  const centerPos = 7
 
   useEffect(() => {
     setSelectedMoves(existingMoves)
@@ -53,7 +31,7 @@ export function MoveDefinitionModal({ piece, existingMoves, onSave, onClose }: M
 
   const handleSquareClick = useCallback(
     (row: number, col: number) => {
-      // Don't allow selecting the center square (where the piece is)
+      // Don't allow center square (piece present)
       if (row === centerPos && col === centerPos) return
 
       const moveKey = `${row}-${col}`
@@ -73,8 +51,7 @@ export function MoveDefinitionModal({ piece, existingMoves, onSave, onClose }: M
   const handleSave = useCallback(() => {
     const allowedMoves = Array.from(selectedMoves).map((moveKey) => {
       const [row, col] = moveKey.split("-").map(Number)
-      // Convert from 15x15 coordinates to relative coordinates
-      return { row: row - centerPos, col: col - centerPos }
+      return { row: row, col: col }
     })
 
     onSave(allowedMoves)

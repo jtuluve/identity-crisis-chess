@@ -2,16 +2,18 @@ import { GameInterface } from "@/components/game-interface"
 import { Navigation } from "@/components/navigation"
 
 interface GamePageProps {
-  params: {
+  params: Promise<{
     id: string
-  }
+  }>
 }
 
-export default function GamePage({ params }: GamePageProps) {
+export default async function GamePage({ params }: GamePageProps) {
+  const { id } = await params
+  
   return (
     <div className="min-h-screen bg-background">
       <Navigation />
-      <GameInterface gameId={params.id} />
+      <GameInterface gameId={id} />
     </div>
   )
 }

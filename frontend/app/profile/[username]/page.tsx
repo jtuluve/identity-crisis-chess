@@ -2,16 +2,18 @@ import { Navigation } from "@/components/navigation"
 import { UserProfile } from "@/components/user-profile"
 
 interface ProfilePageProps {
-  params: {
+  params: Promise<{
     username: string
-  }
+  }>
 }
 
-export default function ProfilePage({ params }: ProfilePageProps) {
+export default async function ProfilePage({ params }: ProfilePageProps) {
+  const { username } = await params
+  
   return (
     <div className="min-h-screen bg-background">
       <Navigation />
-      <UserProfile username={params.username} />
+      <UserProfile username={username} />
     </div>
   )
 }

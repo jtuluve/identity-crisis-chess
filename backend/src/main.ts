@@ -1,12 +1,13 @@
-import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
+import { NestFactory } from "@nestjs/core";
+import { AppModule } from "./app.module";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  
-  // Enable CORS for frontend communication
+  const app = await NestFactory.create(AppModule, {
+    snapshot: true,
+  });
+
   app.enableCors({
-    origin: 'http://localhost:5173', // Vite's default port
+    origin: "http://localhost:3000",
     credentials: true,
   });
 

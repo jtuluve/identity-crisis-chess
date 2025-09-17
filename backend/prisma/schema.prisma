@@ -31,9 +31,10 @@ model PlayerGame {
 }
 
 model BoardConfig {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  name      String
-  createdAt DateTime @default(now())
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
 
   createdBy   User   @relation(fields: [createdById], references: [id])
   createdById String @db.ObjectId

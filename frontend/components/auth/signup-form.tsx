@@ -28,7 +28,7 @@ const signupSchema = z
         /^[a-zA-Z0-9_]+$/,
         "Username can only contain letters, numbers, and underscores"
       ),
-    email: z.string().email("Please enter a valid email address").optional(),
+    email: z.string().email("Please enter a valid email address"),
     password: z
       .string()
       .min(6, "Password must be at least 6 characters"),

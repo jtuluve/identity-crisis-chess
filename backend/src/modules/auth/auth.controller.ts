@@ -21,7 +21,7 @@ interface LoginDto {
 interface RegisterDto {
   username: string;
   password: string;
-  email?: string;
+  email: string;
 }
 
 @Controller("auth")

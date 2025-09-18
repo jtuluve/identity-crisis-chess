@@ -1,6 +1,7 @@
+// frontend/components/user-profile.tsx
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -8,25 +9,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Trophy, Crown, Settings, TrendingUp, Target, Clock, Users, Gamepad2 } from "lucide-react"
-
-interface GameHistory {
-  id: string
-  opponent: string
-  result: "win" | "loss" | "draw"
-  gameMode: "classic" | "custom"
-  customRulesetName?: string
-  date: Date
-  duration: number // in minutes
-}
-
-interface CustomRuleset {
-  id: string
-  name: string
-  description: string
-  createdAt: Date
-  timesPlayed: number
-  rating: number
-}
+import { userApi } from "@/lib/api/user-api"
+import { UserProfile as UserProfileType, PlayerGame, BoardConfig, GameStatus, Turn } from "@/types/user.types"
+import { useAuth } from "@/lib/auth/auth-context"
 
 interface UserStats {
   totalGames: number
@@ -43,104 +28,23 @@ interface UserProfileProps {
   username: string
 }
 
-// Mock data - in a real app this would come from a backend
-const mockGameHistory: GameHistory[] = [
-  {
-    id: "game-1",
-    opponent: "Alice",
-    result: "win",
-    gameMode: "classic",
-    date: new Date(Date.now() - 86400000), // 1 day ago
-    duration: 25,
-  },
-  {
-    id: "game-2",
-    opponent: "Bob",
-    result: "loss",
-    gameMode: "custom",
-    customRulesetName: "Chaos Chess",
-    date: new Date(Date.now() - 172800000), // 2 days ago
-    duration: 18,
-  },
-  {
-    id: "game-3",
-    opponent: "Charlie",
-    result: "win",
-    gameMode: "classic",
-    date: new Date(Date.now() - 259200000), // 3 days ago
-    duration: 32,
-  },
-  {
-    id: "game-4",
-    opponent: "Diana",
-    result: "draw",
-    gameMode: "custom",
-    customRulesetName: "King's Gambit Plus",
-    date: new Date(Date.now() - 345600000), // 4 days ago
-    duration: 45,
-  },
-  {
-    id: "game-5",
-    opponent: "Eve",
-    result: "win",
-    gameMode: "classic",
-    date: new Date(Date.now() - 432000000), // 5 days ago
-    duration: 28,
-  },
-]
-
-const mockCustomRulesets: CustomRuleset[] = [
-  {
-    id: "ruleset-1",
-    name: "Chaos Chess",
-    description: "Pieces can move in any direction, but only 3 squares at a time",
-    createdAt: new Date(Date.now() - 604800000), // 1 week ago
-    timesPlayed: 12,
-    rating: 4.2,
-  },
-  {
-    id: "ruleset-2",
-    name: "King's Gambit Plus",
-    description: "Enhanced king movement with special capture rules",
-    createdAt: new Date(Date.now() - 1209600000), // 2 weeks ago
-    timesPlayed: 8,
-    rating: 3.8,
-  },
-  {
-    id: "ruleset-3",
-    name: "Pawn Revolution",
-    description: "Pawns can move backwards and have enhanced promotion options",
-    createdAt: new Date(Date.now() - 1814400000), // 3 weeks ago
-    timesPlayed: 15,
-    rating: 4.5,
-  },
-]
-
-const calculateStats = (games: GameHistory[]): UserStats => {
+const calculateStats = (playerGames: PlayerGame[]): UserStats => {
+  const games = playerGames.map(pg => pg.game);
   const totalGames = games.length
-  const wins = games.filter((g) => g.result === "win").length
-  const losses = games.filter((g) => g.result === "loss").length
-  const draws = games.filter((g) => g.result === "draw").length
+  
+  // TODO: fix
+  const wins = playerGames.filter(pg => pg.game.status === GameStatus.CHECKMATE && pg.color === Turn.WHITE).length;
+  const losses = playerGames.filter(pg => pg.game.status === GameStatus.CHECKMATE && pg.color === Turn.BLACK).length; 
+  const draws = games.filter((g) => g.status === GameStatus.DRAW || g.status === GameStatus.STALEMATE).length
   const winRate = totalGames > 0 ? (wins / totalGames) * 100 : 0
 
-  const classicGames = games.filter((g) => g.gameMode === "classic").length
-  const customGames = games.filter((g) => g.gameMode === "custom").length
+  const classicGames = games.filter((g) => !g.boardConfigId).length
+  const customGames = games.filter((g) => g.boardConfigId).length
   const favoriteMode = classicGames >= customGames ? "classic" : "custom"
 
-  const averageGameTime = totalGames > 0 ? games.reduce((sum, game) => sum + game.duration, 0) / totalGames : 0
-
-  // Calculate longest win streak
-  let longestWinStreak = 0
-  let currentStreak = 0
-  for (const game of games.reverse()) {
-    if (game.result === "win") {
-      currentStreak++
-      longestWinStreak = Math.max(longestWinStreak, currentStreak)
-    } else {
-      currentStreak = 0
-    }
-  }
-
+  const averageGameTime = 0;
+  let longestWinStreak = 0; 
+  
   return {
     totalGames,
     wins,
@@ -154,13 +58,48 @@ const calculateStats = (games: GameHistory[]): UserStats => {
 }
 
 export function UserProfile({ username }: UserProfileProps) {
+  const { user: currentUser } = useAuth();
   const [activeTab, setActiveTab] = useState("overview")
+  const [userProfile, setUserProfile] = useState<UserProfileType | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  const isOwnProfile = username === "me" // In a real app, check against current user
-  const displayName = isOwnProfile ? "You" : username
-  const stats = calculateStats(mockGameHistory)
+  useEffect(() => {
+    const fetchUserProfile = async () => {
+      setLoading(true)
+      setError(null)
+      try {
+        const data = await userApi.getUserProfile(username)
+        setUserProfile(data)
+      } catch (err) {
+        setError("Failed to load user profile.")
+        console.error(err)
+      } finally {
+        setLoading(false)
+      }
+    }
 
-  const formatDate = (date: Date) => {
+    fetchUserProfile()
+  }, [username])
+
+  if (loading) {
+    return <div className="container mx-auto px-4 py-6 text-center">Loading profile...</div>
+  }
+
+  if (error) {
+    return <div className="container mx-auto px-4 py-6 text-center text-red-500">{error}</div>
+  }
+
+  if (!userProfile) {
+    return <div className="container mx-auto px-4 py-6 text-center">User profile not found.</div>
+  }
+
+  const isOwnProfile = currentUser?.username === username;
+  const displayName = isOwnProfile ? "You" : userProfile.username
+  const stats = calculateStats(userProfile.playerGames)
+
+  const formatDate = (dateString: Date | string) => {
+    const date = new Date(dateString);
     return date.toLocaleDateString([], {
       year: "numeric",
       month: "short",
@@ -174,30 +113,16 @@ export function UserProfile({ username }: UserProfileProps) {
     return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`
   }
 
-  const getResultColor = (result: string) => {
-    switch (result) {
-      case "win":
-        return "text-green-600 dark:text-green-400"
-      case "loss":
-        return "text-red-600 dark:text-red-400"
-      case "draw":
-        return "text-yellow-600 dark:text-yellow-400"
-      default:
-        return "text-muted-foreground"
+  const getResultBadge = (status: GameStatus, playerColor: Turn) => {
+    // TODO: fix / check
+    if (status === GameStatus.CHECKMATE) {
+      return <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Win</Badge>;
+    } else if (status === GameStatus.DRAW || status === GameStatus.STALEMATE) {
+      return <Badge variant="secondary">Draw</Badge>;
+    } else if (status === GameStatus.RESIGNED) {
+      return <Badge variant="destructive">Loss</Badge>;
     }
-  }
-
-  const getResultBadge = (result: string) => {
-    switch (result) {
-      case "win":
-        return <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Win</Badge>
-      case "loss":
-        return <Badge variant="destructive">Loss</Badge>
-      case "draw":
-        return <Badge variant="secondary">Draw</Badge>
-      default:
-        return <Badge variant="outline">{result}</Badge>
-    }
+    return <Badge variant="outline">{status}</Badge>;
   }
 
   return (
@@ -216,12 +141,6 @@ export function UserProfile({ username }: UserProfileProps) {
                 <div>
                   <h1 className="text-2xl font-bold">{displayName}</h1>
                   <p className="text-muted-foreground">Chess Enthusiast</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary">
-                    <Crown className="h-3 w-3 mr-1" />
-                    Rating: 1247
-                  </Badge>
                 </div>
               </div>
             </CardContent>
@@ -317,23 +236,27 @@ export function UserProfile({ username }: UserProfileProps) {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
-                    {mockGameHistory.slice(0, 3).map((game) => (
-                      <div key={game.id} className="flex items-center justify-between p-3 border rounded-lg">
-                        <div className="flex items-center gap-3">
-                          <Gamepad2 className="h-4 w-4 text-muted-foreground" />
-                          <div>
-                            <p className="font-medium">vs {game.opponent}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {game.gameMode === "custom" ? game.customRulesetName : "Classic Chess"}
-                            </p>
+                    {userProfile.playerGames.slice(0, 3).map((playerGame) => {
+                      const opponentPlayerGame = playerGame.game.playerGames.find(pg => pg.user.username !== userProfile.username);
+                      const opponentUsername = opponentPlayerGame ? opponentPlayerGame.user.username : 'Unknown';
+                      return (
+                        <div key={playerGame.id} className="flex items-center justify-between p-3 border rounded-lg">
+                          <div className="flex items-center gap-3">
+                            <Gamepad2 className="h-4 w-4 text-muted-foreground" />
+                            <div>
+                              <p className="font-medium">vs {opponentUsername}</p>
+                              <p className="text-sm text-muted-foreground">
+                                {playerGame.game.boardConfig ? playerGame.game.boardConfig.name : "Classic Chess"}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            {getResultBadge(playerGame.game.status, playerGame.color)}
+                            <p className="text-xs text-muted-foreground mt-1">{formatDate(playerGame.game.createdAt)}</p>
                           </div>
                         </div>
-                        <div className="text-right">
-                          {getResultBadge(game.result)}
-                          <p className="text-xs text-muted-foreground mt-1">{formatDate(game.date)}</p>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </CardContent>
               </Card>
@@ -351,27 +274,31 @@ export function UserProfile({ username }: UserProfileProps) {
                 <CardContent>
                   <ScrollArea className="h-96">
                     <div className="space-y-3">
-                      {mockGameHistory.map((game) => (
-                        <div key={game.id} className="flex items-center justify-between p-4 border rounded-lg">
-                          <div className="flex items-center gap-4">
-                            <div className="w-10 h-10 bg-muted rounded-full flex items-center justify-center">
-                              <span className="text-sm font-medium">{game.opponent.charAt(0).toUpperCase()}</span>
-                            </div>
-                            <div>
-                              <p className="font-medium">vs {game.opponent}</p>
-                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                <span>{game.gameMode === "custom" ? game.customRulesetName : "Classic Chess"}</span>
-                                <span>•</span>
-                                <span>{formatDuration(game.duration)}</span>
+                      {userProfile.playerGames.map((playerGame) => {
+                        const opponentPlayerGame = playerGame.game.playerGames.find(pg => pg.user.username !== userProfile.username);
+                        const opponentUsername = opponentPlayerGame ? opponentPlayerGame.user.username : 'Unknown';
+                        return (
+                          <div key={playerGame.id} className="flex items-center justify-between p-4 border rounded-lg">
+                            <div className="flex items-center gap-4">
+                              <div className="w-10 h-10 bg-muted rounded-full flex items-center justify-center">
+                                <span className="text-sm font-medium">{opponentUsername.charAt(0).toUpperCase()}</span>
+                              </div>
+                              <div>
+                                <p className="font-medium">vs {opponentUsername}</p>
+                                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                  <span>{playerGame.game.boardConfig ? playerGame.game.boardConfig.name : "Classic Chess"}</span>
+                                  <span>•</span>
+                                  <span>{formatDuration(0)} {/* TODO: fix or remove */}</span>
+                                </div>
                               </div>
                             </div>
+                            <div className="text-right">
+                              {getResultBadge(playerGame.game.status, playerGame.color)}
+                              <p className="text-sm text-muted-foreground mt-1">{formatDate(playerGame.game.createdAt)}</p>
+                            </div>
                           </div>
-                          <div className="text-right">
-                            {getResultBadge(game.result)}
-                            <p className="text-sm text-muted-foreground mt-1">{formatDate(game.date)}</p>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </ScrollArea>
                 </CardContent>
@@ -397,21 +324,17 @@ export function UserProfile({ username }: UserProfileProps) {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
-                    {mockCustomRulesets.map((ruleset) => (
+                    {userProfile.boardConfigs.map((ruleset) => (
                       <div key={ruleset.id} className="p-4 border rounded-lg">
                         <div className="flex items-start justify-between mb-2">
                           <div>
                             <h3 className="font-medium">{ruleset.name}</h3>
                             <p className="text-sm text-muted-foreground mt-1">{ruleset.description}</p>
                           </div>
-                          <div className="flex items-center gap-1">
-                            <span className="text-sm font-medium">{ruleset.rating}</span>
-                            <Trophy className="h-4 w-4 text-yellow-500" />
-                          </div>
                         </div>
                         <div className="flex items-center justify-between text-sm text-muted-foreground">
                           <span>Created {formatDate(ruleset.createdAt)}</span>
-                          <span>{ruleset.timesPlayed} games played</span>
+                          <span>{/* TODO: Placeholder for games played */} games played</span>
                         </div>
                       </div>
                     ))}

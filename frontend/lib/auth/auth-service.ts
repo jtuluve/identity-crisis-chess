@@ -1,15 +1,12 @@
 import Cookies from 'js-cookie'
-import axios from 'axios'
+import { apiService } from '../api/api-service'
 import type { LoginRequest, RegisterRequest, AuthResponse, User } from '@/types'
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 const ACCESS_TOKEN_KEY = 'access_token'
 const REFRESH_TOKEN_KEY = 'refresh_token'
 const USER_KEY = 'user'
 
 class AuthService {
-  private apiUrl = `${API_BASE_URL}/auth`
-
   // Token management
   getAccessToken(): string | null {
     return Cookies.get(ACCESS_TOKEN_KEY) || null
@@ -41,7 +38,12 @@ class AuthService {
   // User management
   getUser(): User | null {
     const userData = Cookies.get(USER_KEY)
-    return userData ? JSON.parse(userData) : null
+    if (!userData) return null;
+    try {
+      return JSON.parse(userData)
+    } catch (error) {
+      return null;
+    }
   }
 
   setUser(user: User): void {
@@ -55,13 +57,13 @@ class AuthService {
   // Auth API calls
   async login(credentials: LoginRequest): Promise<AuthResponse> {
     try {
-      const response = await axios.post<AuthResponse>(`${this.apiUrl}/login`, credentials)
-      const { user, accessToken, refreshToken } = response.data
+      const response = await apiService.post<AuthResponse>('/auth/login', credentials)
+      const { user, accessToken, refreshToken } = response
       
       this.setTokens(accessToken, refreshToken)
       this.setUser(user)
       
-      return response.data
+      return response
     } catch (error: any) {
       if (error.response?.data?.message) {
         throw new Error(error.response.data.message)
@@ -72,13 +74,13 @@ class AuthService {
 
   async register(data: RegisterRequest): Promise<AuthResponse> {
     try {
-      const response = await axios.post<AuthResponse>(`${this.apiUrl}/register`, data)
-      const { user, accessToken, refreshToken } = response.data
+      const response = await apiService.post<AuthResponse>('/auth/register', data)
+      const { user, accessToken, refreshToken } = response
       
       this.setTokens(accessToken, refreshToken)
       this.setUser(user)
       
-      return response.data
+      return response
     } catch (error: any) {
       if (error.response?.data?.message) {
         throw new Error(error.response.data.message)
@@ -94,12 +96,12 @@ class AuthService {
     }
 
     try {
-      const response = await axios.post<{ accessToken: string; refreshToken: string }>(
-        `${this.apiUrl}/refresh`,
+      const response = await apiService.post<{ accessToken: string; refreshToken: string }>(
+        '/auth/refresh',
         { refreshToken }
       )
       
-      const { accessToken: newAccessToken, refreshToken: newRefreshToken } = response.data
+      const { accessToken: newAccessToken, refreshToken: newRefreshToken } = response
       this.setTokens(newAccessToken, newRefreshToken)
       
       return newAccessToken
@@ -110,29 +112,13 @@ class AuthService {
   }
 
   async getCurrentUser(): Promise<User> {
-    const token = this.getAccessToken()
-    if (!token) {
-      throw new Error('No access token available')
-    }
-
     try {
-      const response = await axios.get<{ user: User }>(`${this.apiUrl}/me`, {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      })
-      
-      this.setUser(response.data.user)
-      return response.data.user
+      const response = await apiService.get<{ user: User }>('/auth/me')
+      this.setUser(response.user)
+      return response.user
     } catch (error) {
-      // If token is invalid, try to refresh
-      try {
-        await this.refreshAccessToken()
-        return await this.getCurrentUser()
-      } catch (refreshError) {
         this.removeTokens()
         throw new Error('Session expired. Please log in again.')
-      }
     }
   }
 

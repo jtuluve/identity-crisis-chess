@@ -1,4 +1,3 @@
-// endpoints
 export const API_ENDPOINTS = {
   AUTH: '/auth',
   USERS: '/users',
@@ -35,3 +34,5 @@ export const TIMEOUTS = {
   UPLOAD: 30000,
   LONG_POLLING: 60000,
 } as const
+
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3000'

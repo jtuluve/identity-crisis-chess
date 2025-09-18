@@ -1,6 +1,7 @@
+// frontend/components/rooms-lobby.tsx
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -9,123 +10,58 @@ import { Badge } from "@/components/ui/badge"
 import { Users, Plus, Search, Crown, Settings, Clock } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
-
-interface Room {
-  id: string
-  name: string
-  host: string
-  players: string[]
-  maxPlayers: number
-  gameMode: "classic" | "custom"
-  customRulesetId?: string
-  status: "waiting" | "playing" | "finished"
-  createdAt: Date
-}
-
-// Mock rooms data - in a real app this would come from a backend
-const mockRooms: Room[] = [
-  {
-    id: "room-1",
-    name: "Quick Classic Game",
-    host: "Alice",
-    players: ["Alice"],
-    maxPlayers: 2,
-    gameMode: "classic",
-    status: "waiting",
-    createdAt: new Date(Date.now() - 300000),
-  },
-  {
-    id: "room-2",
-    name: "Custom Rules Battle",
-    host: "Bob",
-    players: ["Bob", "Charlie"],
-    maxPlayers: 2,
-    gameMode: "custom",
-    customRulesetId: "custom-123",
-    status: "playing",
-    createdAt: new Date(Date.now() - 600000),
-  },
-  {
-    id: "room-3",
-    name: "Learning Session",
-    host: "Diana",
-    players: ["Diana"],
-    maxPlayers: 2,
-    gameMode: "classic",
-    status: "waiting",
-    createdAt: new Date(Date.now() - 120000),
-  },
-]
+import { useRoomSocket } from "@/hooks/use-room-socket" // Import the hook
+import { CreateRoomModal } from "./create-room-modal" // Import the modal
+import { Room } from "@/types/room.types" // Import Room type
 
 export function RoomsLobby() {
   const router = useRouter()
   const { toast } = useToast()
-  const [rooms, setRooms] = useState<Room[]>(mockRooms)
-  const [roomName, setRoomName] = useState("")
+  const {
+    rooms,
+    currentRoom,
+    error,
+    joinRoom,
+    getRooms,
+    isConnected,
+  } = useRoomSocket() // Use the hook
+
+  const [isCreateRoomModalOpen, setIsCreateRoomModalOpen] = useState(false)
   const [joinRoomId, setJoinRoomId] = useState("")
   const [searchTerm, setSearchTerm] = useState("")
 
-  const createRoom = useCallback(() => {
-    if (!roomName.trim()) {
+  // Effect to handle navigation after joining/creating a room
+  useEffect(() => {
+    if (currentRoom && currentRoom.id) {
+      router.push(`/room/${currentRoom.id}`);
+    }
+  }, [currentRoom, router]);
+
+  // Effect to show errors from socket
+  useEffect(() => {
+    if (error) {
       toast({
-        title: "Room Name Required",
-        description: "Please enter a name for your room",
+        title: "Socket Error",
+        description: error,
         variant: "destructive",
-      })
-      return
+      });
     }
+  }, [error, toast]);
 
-    const newRoomId = Math.random().toString(36).substring(2, 15)
-    const newRoom: Room = {
-      id: newRoomId,
-      name: roomName,
-      host: "You", // In a real app, this would be the current user
-      players: ["You"],
-      maxPlayers: 2,
-      gameMode: "classic",
-      status: "waiting",
-      createdAt: new Date(),
-    }
-
-    setRooms((prev) => [newRoom, ...prev])
-    setRoomName("")
-    router.push(`/room/${newRoomId}`)
-  }, [roomName, router, toast])
-
-  const joinRoom = useCallback(
+  const handleJoinRoom = useCallback(
     (roomId: string) => {
-      const room = rooms.find((r) => r.id === roomId)
-      if (!room) {
+      if (!isConnected) {
         toast({
-          title: "Room Not Found",
-          description: "The room you're trying to join doesn't exist",
+          title: "Not Connected",
+          description: "Please wait for the socket to connect.",
           variant: "destructive",
-        })
-        return
+        });
+        return;
       }
-
-      if (room.players.length >= room.maxPlayers) {
-        toast({
-          title: "Room Full",
-          description: "This room is already full",
-          variant: "destructive",
-        })
-        return
-      }
-
-      if (room.status === "playing") {
-        toast({
-          title: "Game in Progress",
-          description: "Cannot join a room with a game in progress",
-          variant: "destructive",
-        })
-        return
-      }
-
-      router.push(`/room/${roomId}`)
+      joinRoom(roomId); // Use socket to join
     },
-    [rooms, router, toast],
-  )
+    [joinRoom, isConnected, toast],
+  );
 
   const joinRoomById = useCallback(() => {
     if (!joinRoomId.trim()) {
@@ -136,18 +72,18 @@ export function RoomsLobby() {
       })
       return
     }
-
-    joinRoom(joinRoomId)
-    setJoinRoomId("")
-  }, [joinRoomId, joinRoom, toast])
+    handleJoinRoom(joinRoomId);
+    setJoinRoomId("");
+  }, [joinRoomId, handleJoinRoom, toast]);
 
   const filteredRooms = rooms.filter(
     (room) =>
       room.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      room.host.toLowerCase().includes(searchTerm.toLowerCase()),
+      room.players.some(player => player.user.username.toLowerCase().includes(searchTerm.toLowerCase())),
   )
 
-  const formatTimeAgo = (date: Date) => {
+  const formatTimeAgo = (dateString: Date | string) => {
+    const date = new Date(dateString);
     const minutes = Math.floor((Date.now() - date.getTime()) / 60000)
     if (minutes < 1) return "Just now"
     if (minutes < 60) return `${minutes}m ago`
@@ -169,19 +105,9 @@ export function RoomsLobby() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div>
-                <Label htmlFor="room-name">Room Name</Label>
-                <Input
-                  id="room-name"
-                  placeholder="My Chess Room"
-                  value={roomName}
-                  onChange={(e) => setRoomName(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && createRoom()}
-                />
-              </div>
-              <Button onClick={createRoom} className="w-full">
+              <Button onClick={() => setIsCreateRoomModalOpen(true)} className="w-full">
                 <Plus className="h-4 w-4 mr-2" />
-                Create Room
+                Create New Room
               </Button>
             </CardContent>
           </Card>
@@ -224,11 +150,11 @@ export function RoomsLobby() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Waiting:</span>
-                <span>{rooms.filter((r) => r.status === "waiting").length}</span>
+                <span>{rooms.filter((r) => r.players.length < r.maxPlayers).length}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Playing:</span>
-                <span>{rooms.filter((r) => r.status === "playing").length}</span>
+                <span>{rooms.filter((r) => r.players.length === r.maxPlayers).length}</span> {/* Simplified playing status */}
               </div>
             </CardContent>
           </Card>
@@ -275,16 +201,14 @@ export function RoomsLobby() {
                           <h3 className="font-medium">{room.name}</h3>
                           <Badge
                             variant={
-                              room.status === "waiting"
+                              room.players.length < room.maxPlayers
                                 ? "default"
-                                : room.status === "playing"
-                                  ? "secondary"
-                                  : "outline"
+                                : "secondary"
                             }
                           >
-                            {room.status}
+                            {room.players.length < room.maxPlayers ? "Waiting" : "Full"}
                           </Badge>
-                          {room.gameMode === "custom" && (
+                          {room.boardConfig && (
                             <Badge variant="outline" className="text-xs">
                               <Settings className="h-3 w-3 mr-1" />
                               Custom
@@ -294,7 +218,7 @@ export function RoomsLobby() {
                         <div className="flex items-center gap-4 text-sm text-muted-foreground">
                           <span className="flex items-center gap-1">
                             <Crown className="h-3 w-3" />
-                            {room.host}
+                            {room.players[0]?.user?.username || "Unknown"}
                           </span>
                           <span className="flex items-center gap-1">
                             <Users className="h-3 w-3" />
@@ -308,11 +232,11 @@ export function RoomsLobby() {
                       </div>
                       <div className="flex items-center gap-2">
                         <Button
-                          onClick={() => joinRoom(room.id)}
-                          disabled={room.players.length >= room.maxPlayers || room.status === "playing"}
+                          onClick={() => handleJoinRoom(room.id)}
+                          disabled={room.players.length >= room.maxPlayers}
                           size="sm"
                         >
-                          {room.status === "waiting" ? "Join" : "Spectate"}
+                          {room.players.length < room.maxPlayers ? "Join" : "Full"}
                         </Button>
                       </div>
                     </div>
@@ -323,6 +247,10 @@ export function RoomsLobby() {
           </Card>
         </div>
       </div>
+      <CreateRoomModal
+        isOpen={isCreateRoomModalOpen}
+        onClose={() => setIsCreateRoomModalOpen(false)}
+      />
     </div>
   )
 }

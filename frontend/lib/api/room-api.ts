@@ -1,19 +1,25 @@
-import { apiService } from './api-service'
+// frontend/lib/api/room-api.ts
+import { apiService } from "./api-service";
+import { Room, CreateRoomRequest } from "../../types/room.types";
 
-export interface Room {
-  roomId: string
-  createdBy: string
-}
+export const roomApi = {
+  createRoom: async (createRoomRequest: CreateRoomRequest): Promise<Room> => {
+    return apiService.post<Room>("/room", createRoomRequest);
+  },
 
-export interface CreateRoomResponse {
-  success: boolean
-  data: Room
-}
+  joinRoom: async (roomId: string): Promise<Room> => {
+    return apiService.post<Room>(`/room/${roomId}/join`);
+  },
 
-class RoomApi {
-  async createRoom(): Promise<CreateRoomResponse> {
-    return apiService.get<CreateRoomResponse>('/room/newroom')
-  }
-}
+  leaveRoom: async (roomId: string): Promise<Room> => {
+    return apiService.delete<Room>(`/room/${roomId}/leave`);
+  },
 
-export const roomApi = new RoomApi()
+  getRoom: async (roomId: string): Promise<Room> => {
+    return apiService.get<Room>(`/room/${roomId}`);
+  },
+
+  getRooms: async (): Promise<Room[]> => {
+    return apiService.get<Room[]>("/room");
+  },
+};

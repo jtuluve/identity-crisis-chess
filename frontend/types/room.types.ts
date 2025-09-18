@@ -1,48 +1,68 @@
-import { User } from './user.types'
-import { Game } from './game.types'
+// frontend/types/room.types.ts
+import { User } from './user.types';
+import { BoardConfig } from './user.types'; // Import BoardConfig from user.types
 
 /**
  * Room types for real-time gameplay
  */
 
+export interface RoomPlayer {
+  id: string;
+  userId: string;
+  user: User; // Include full user details
+  roomId: string;
+  joinedAt: Date | string;
+  ready: boolean; // Add ready status
+}
+
 export interface Room {
-  roomId: string
-  createdBy: string
-  createdByUser?: User
-  players: User[]
-  maxPlayers: number
-  currentGame?: Game
-  createdAt: Date | string
+  id: string; // Changed from roomId to id
+  name: string;
+  maxPlayers: number;
+  createdAt: Date | string;
+  boardConfigId?: string;
+  boardConfig?: BoardConfig; // Optional board config details
+  players: RoomPlayer[]; // Use RoomPlayer interface
 }
 
 export interface CreateRoomRequest {
-  maxPlayers?: number
+  name: string;
+  maxPlayers: number;
+  boardConfigId?: string; // Optional custom board config ID
 }
 
-export interface CreateRoomResponse {
-  success: boolean
-  data: Room
-}
+// No longer need CreateRoomResponse as the backend returns Room directly
 
 export interface JoinRoomRequest {
-  roomId: string
+  roomId: string;
 }
 
 export interface RoomMessage {
-  id: string
-  roomId: string
-  userId: string
-  user?: User
-  message: string
-  timestamp: Date | string
+  id: string;
+  roomId: string;
+  userId: string;
+  user?: User;
+  message: string;
+  timestamp: Date | string;
 }
 
-// Socket event types for rooms
+// Socket event types for rooms - these will need to be updated based on gateway emits
 export interface RoomSocketEvents {
-  'room:join': (data: { roomId: string }) => void
-  'room:leave': (data: { roomId: string }) => void
-  'room:message': (data: { message: string }) => void
-  'room:playerJoined': (data: { user: User }) => void
-  'room:playerLeft': (data: { userId: string }) => void
-  'room:messageReceived': (data: RoomMessage) => void
+  'createRoom': (data: CreateRoomRequest) => void;
+  'joinRoom': (roomId: string) => void;
+  'leaveRoom': (roomId: string) => void;
+  'getRooms': () => void;
+  'getRoom': (roomId: string) => void;
+  'setReady': (data: { roomId: string; ready: boolean }) => void;
+
+  // Events emitted from server
+  'roomCreated': (room: Room) => void;
+  'roomJoined': (room: Room) => void;
+  'roomLeft': (room: Room) => void;
+  'room-update': (room: Room) => void; // Generic room update
+  'rooms-list-updated': (rooms?: Room[]) => void; // For lobby updates
+  'roomDetails': (room: Room) => void; // For single room details
+  'game-start': (data: { gameId: string; players: { white: { id: string; username: string }; black: { id: string; username: string } } }) => void;
+  'error': (message: string) => void;
+  'readyStatusUpdated': (room: Room) => void;
 }

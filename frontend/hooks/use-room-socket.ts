@@ -1,106 +1,221 @@
-"use client"
+// frontend/hooks/use-room-socket.ts
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { io, Socket } from 'socket.io-client';
+import { useAuth } from '@/lib/auth/auth-context';
+import { Room, RoomSocketEvents, CreateRoomRequest } from '@/types/room.types';
+import { API_BASE_URL } from '@/constants/api.constants';
 
-import { useEffect, useRef, useState } from 'react'
-import { Socket } from 'socket.io-client'
-import { socketService } from '@/lib/socket/socket-service'
-
-export interface Player {
-  id: string
-  userId: string
-  username: string
-  ready: boolean
+interface RoomSocketHook {
+  socket: Socket<RoomSocketEvents, RoomSocketEvents> | null;
+  isConnected: boolean;
+  rooms: Room[];
+  currentRoom: Room | null;
+  error: string | null;
+  createRoom: (data: CreateRoomRequest) => void;
+  joinRoom: (roomId: string) => void;
+  leaveRoom: (roomId: string) => void;
+  getRooms: () => void;
+  getRoom: (roomId: string) => void;
+  setReady: (roomId: string, ready: boolean) => void;
 }
 
-export interface Room {
-  id: string
-  boardConfigId: string
-  players: Player[]
-}
+const ROOM_SOCKET_URL = `${API_BASE_URL}/socket/room`;
 
-export interface GameStart {
-  gameId: string
-  players: {
-    white: { id: string; username: string }
-    black: { id: string; username: string }
-  }
-}
+export const useRoomSocket = (): RoomSocketHook => {
+  const { isAuthenticated, refreshToken } = useAuth();
+  const [socket, setSocket] = useState<Socket<RoomSocketEvents, RoomSocketEvents> | null>(null);
+  const [isConnected, setIsConnected] = useState(false);
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [currentRoom, setCurrentRoom] = useState<Room | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-interface UseRoomSocketReturn {
-  socket: Socket | null
-  isConnected: boolean
-  joinRoom: (roomId: string, boardConfigId: string) => void
-  leaveRoom: (roomId: string) => void
-  setReady: (roomId: string, ready: boolean) => void
-}
+  const socketRef = useRef<Socket<RoomSocketEvents, RoomSocketEvents> | null>(null);
 
-export function useRoomSocket(
-  onRoomUpdate?: (room: Room) => void,
-  onRoomFull?: (roomId: string) => void,
-  onGameStart?: (gameStart: GameStart) => void,
-): UseRoomSocketReturn {
-  const [isConnected, setIsConnected] = useState(false)
-  const socketRef = useRef<Socket | null>(null)
+  const connect = useCallback(() => {
+    if (!isAuthenticated) {
+      setError('Authentication required to connect to room socket.');
+      return;
+    }
+
+    const token = localStorage.getItem('accessToken'); // Assuming token is stored here
+    if (!token) {
+      setError('Access token not found.');
+      return;
+    }
+
+    const newSocket: Socket<RoomSocketEvents, RoomSocketEvents> = io(ROOM_SOCKET_URL, {
+      extraHeaders: {
+        Authorization: `Bearer ${token}`,
+      },
+      transports: ['websocket'],
+    });
+
+    newSocket.on('connect', () => {
+      setIsConnected(true);
+      setError(null);
+      console.log('Room socket connected');
+      // Request initial list of rooms upon connection
+      newSocket.emit('getRooms');
+    });
+
+    newSocket.on('disconnect', () => {
+      setIsConnected(false);
+      console.log('Room socket disconnected');
+      setCurrentRoom(null); // Clear current room on disconnect
+    });
+
+    newSocket.on('connect_error', async (err) => {
+      console.error('Room socket connection error:', err.message);
+      setError(`Connection error: ${err.message}`);
+      if (err.message === 'Unauthorized' && isAuthenticated) {
+        try {
+          await refreshToken(); // Attempt to refresh token
+          newSocket.io.opts.extraHeaders = {
+            Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
+          };
+          newSocket.connect(); // Reconnect with new token
+        } catch (refreshErr) {
+          console.error('Failed to refresh token:', refreshErr);
+          setError('Authentication expired. Please log in again.');
+        }
+      }
+    });
+
+    // --- Event Listeners from Backend ---
+    newSocket.on('roomCreated', (room) => {
+      console.log('Room created:', room);
+      setRooms((prev) => [...prev, room]);
+      setCurrentRoom(room); // Automatically set as current room
+    });
+
+    newSocket.on('roomJoined', (room) => {
+      console.log('Joined room:', room);
+      setCurrentRoom(room);
+      // Update rooms list if necessary (e.g., player count changed)
+      setRooms((prev) => prev.map((r) => (r.id === room.id ? room : r)));
+    });
+
+    newSocket.on('roomLeft', (room) => {
+      console.log('Left room:', room);
+      if (currentRoom?.id === room.id) {
+        setCurrentRoom(null);
+      }
+      // Update rooms list (e.g., player count changed or room deleted)
+      setRooms((prev) => prev.filter((r) => r.id !== room.id));
+    });
+
+    newSocket.on('room-update', (room) => {
+      console.log('Room updated:', room);
+      if (currentRoom?.id === room.id) {
+        setCurrentRoom(room);
+      }
+      setRooms((prev) => prev.map((r) => (r.id === room.id ? room : r)));
+    });
+
+    newSocket.on('rooms-list-updated', (updatedRooms) => {
+      console.log('Rooms list updated:', updatedRooms);
+      if (updatedRooms) {
+        setRooms(updatedRooms);
+      } else {
+        // If no rooms provided, request full list
+        newSocket.emit('getRooms');
+      }
+    });
+
+    newSocket.on('roomDetails', (room) => {
+      console.log('Room details received:', room);
+      setCurrentRoom(room);
+    });
+
+    newSocket.on('game-start', (data) => {
+      console.log('Game started:', data);
+      // Handle game start, e.g., redirect to game page
+      // router.push(`/game/${data.gameId}`);
+    });
+
+    newSocket.on('error', (message) => {
+      console.error('Socket error:', message);
+      setError(message);
+    });
+
+    newSocket.on('readyStatusUpdated', (room) => {
+      console.log('Ready status updated:', room);
+      if (currentRoom?.id === room.id) {
+        setCurrentRoom(room);
+      }
+      setRooms((prev) => prev.map((r) => (r.id === room.id ? room : r)));
+    });
+
+    setSocket(newSocket);
+    socketRef.current = newSocket;
+  }, [isAuthenticated, refreshToken, currentRoom?.id]);
+
+  const disconnect = useCallback(() => {
+    if (socketRef.current) {
+      socketRef.current.disconnect();
+      setSocket(null);
+      setIsConnected(false);
+    }
+  }, []);
 
   useEffect(() => {
-    // Get room socket
-    const socket = socketService.getRoomSocket()
-    socketRef.current = socket
-
-    // Connection events
-    const handleConnect = () => {
-      setIsConnected(true)
+    if (isAuthenticated) {
+      connect();
     }
-
-    const handleDisconnect = () => {
-      setIsConnected(false)
-    }
-
-    // Room events
-    const handleRoomUpdate = (room: Room) => {
-      onRoomUpdate?.(room)
-    }
-
-    const handleRoomFull = (roomId: string) => {
-      onRoomFull?.(roomId)
-    }
-
-    const handleGameStart = (gameStart: GameStart) => {
-      onGameStart?.(gameStart)
-    }
-
-    // Set up event listeners
-    socket.on('connect', handleConnect)
-    socket.on('disconnect', handleDisconnect)
-    socket.on('room-update', handleRoomUpdate)
-    socket.on('room-full', handleRoomFull)
-    socket.on('game-start', handleGameStart)
 
     return () => {
-      socket.off('connect', handleConnect)
-      socket.off('disconnect', handleDisconnect)
-      socket.off('room-update', handleRoomUpdate)
-      socket.off('room-full', handleRoomFull)
-      socket.off('game-start', handleGameStart)
+      disconnect();
+    };
+  }, [isAuthenticated, connect, disconnect]);
+
+  // --- Emitters to Backend ---
+  const emitCreateRoom = useCallback((data: CreateRoomRequest) => {
+    if (socket) {
+      socket.emit('createRoom', data);
     }
-  }, [onRoomUpdate, onRoomFull, onGameStart])
+  }, [socket]);
 
-  const joinRoom = (roomId: string, boardConfigId: string) => {
-    socketRef.current?.emit('join-room', { roomId, boardConfigId })
-  }
+  const emitJoinRoom = useCallback((roomId: string) => {
+    if (socket) {
+      socket.emit('joinRoom', roomId);
+    }
+  }, [socket]);
 
-  const leaveRoom = (roomId: string) => {
-    socketRef.current?.emit('leave-room', roomId)
-  }
+  const emitLeaveRoom = useCallback((roomId: string) => {
+    if (socket) {
+      socket.emit('leaveRoom', roomId);
+    }
+  }, [socket]);
 
-  const setReady = (roomId: string, ready: boolean) => {
-    socketRef.current?.emit('set-ready', { roomId, ready })
-  }
+  const emitGetRooms = useCallback(() => {
+    if (socket) {
+      socket.emit('getRooms');
+    }
+  }, [socket]);
+
+  const emitGetRoom = useCallback((roomId: string) => {
+    if (socket) {
+      socket.emit('getRoom', roomId);
+    }
+  }, [socket]);
+
+  const emitSetReady = useCallback((roomId: string, ready: boolean) => {
+    if (socket) {
+      socket.emit('setReady', { roomId, ready });
+    }
+  }, [socket]);
 
   return {
-    socket: socketRef.current,
+    socket,
     isConnected,
-    joinRoom,
-    leaveRoom,
-    setReady,
-  }
-}
+    rooms,
+    currentRoom,
+    error,
+    createRoom: emitCreateRoom,
+    joinRoom: emitJoinRoom,
+    leaveRoom: emitLeaveRoom,
+    getRooms: emitGetRooms,
+    getRoom: emitGetRoom,
+    setReady: emitSetReady,
+  };
+};

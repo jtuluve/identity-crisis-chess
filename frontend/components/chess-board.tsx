@@ -1,57 +1,78 @@
-"use client"
+"use client";
 
-import type React from "react"
+import type React from "react";
 
-import { useState, useCallback } from "react"
-import { cn } from "@/lib/utils"
-import { PIECE_SYMBOLS } from "@/constants"
-import { ChessPiece, Turn, PieceType } from "@/types"
+import { useState, useCallback } from "react";
+import { cn } from "@/lib/utils";
+import { PIECE_SYMBOLS } from "@/constants";
+import { ChessPiece, Turn, PieceType } from "@/types";
 
-type BoardPosition = ChessPiece | null
-type Board = BoardPosition[][]
+type BoardPosition = ChessPiece | null;
+type Board = BoardPosition[][];
 
 // Initial chess board setup
 const createInitialBoard = (): Board => {
   const board: Board = Array(8)
     .fill(null)
-    .map(() => Array(8).fill(null))
+    .map(() => Array(8).fill(null));
 
   // Place pawns
   for (let col = 0; col < 8; col++) {
-    board[1][col] = { type: PieceType.p, color: Turn.BLACK }
-    board[6][col] = { type: PieceType.p, color: Turn.WHITE }
+    board[1][col] = { type: PieceType.p, color: Turn.BLACK };
+    board[6][col] = { type: PieceType.p, color: Turn.WHITE };
   }
 
   // Place other pieces
-  const pieceOrder: PieceType[] = [PieceType.r, PieceType.n, PieceType.b, PieceType.q, PieceType.k, PieceType.b, PieceType.n, PieceType.r]
+  const pieceOrder: PieceType[] = [
+    PieceType.r,
+    PieceType.n,
+    PieceType.b,
+    PieceType.q,
+    PieceType.k,
+    PieceType.b,
+    PieceType.n,
+    PieceType.r,
+  ];
 
   for (let col = 0; col < 8; col++) {
-    board[0][col] = { type: pieceOrder[col], color: Turn.BLACK }
-    board[7][col] = { type: pieceOrder[col], color: Turn.WHITE }
+    board[0][col] = { type: pieceOrder[col], color: Turn.BLACK };
+    board[7][col] = { type: pieceOrder[col], color: Turn.WHITE };
   }
 
-  return board
-}
+  return board;
+};
 
 interface SquareProps {
-  piece: ChessPiece | null
-  isLight: boolean
-  isHighlighted: boolean
-  onClick: () => void
-  onDragStart: (e: React.DragEvent) => void
-  onDragOver: (e: React.DragEvent) => void
-  onDrop: (e: React.DragEvent) => void
-  row: number
-  col: number
+  piece: ChessPiece | null;
+  isLight: boolean;
+  isHighlighted: boolean;
+  onClick: () => void;
+  onDragStart: (e: React.DragEvent) => void;
+  onDragOver: (e: React.DragEvent) => void;
+  onDrop: (e: React.DragEvent) => void;
+  row: number;
+  col: number;
 }
 
-const Square = ({ piece, isLight, isHighlighted, onClick, onDragStart, onDragOver, onDrop, row, col }: SquareProps) => {
+const Square = ({
+  piece,
+  isLight,
+  isHighlighted,
+  onClick,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  row,
+  col,
+}: SquareProps) => {
   return (
     <div
       className={cn(
         "w-16 h-16 flex items-center justify-center text-4xl cursor-pointer relative transition-colors",
         isLight ? "bg-[#f0d9b5]" : "bg-[#b58863]",
-        isHighlighted && isLight ? "bg-[#fef59f]" : isHighlighted && "bg-[#ac6300]",
+        isHighlighted && isLight
+          ? "bg-[#fef59f]"
+          : isHighlighted && "bg-[#ac6300]"
       )}
       onClick={onClick}
       onDragOver={onDragOver}
@@ -64,8 +85,8 @@ const Square = ({ piece, isLight, isHighlighted, onClick, onDragStart, onDragOve
           className={cn(
             "select-none transition-transform hover:scale-110",
             piece.color === Turn.WHITE
-              ?  "text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]"
-                : "text-black drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]",
+              ? "text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]"
+              : "text-black drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]"
           )}
           draggable
           onDragStart={onDragStart}
@@ -74,69 +95,78 @@ const Square = ({ piece, isLight, isHighlighted, onClick, onDragStart, onDragOve
         </span>
       )}
     </div>
-  )
-}
+  );
+};
 
 export default function ChessBoard() {
-  const [board, setBoard] = useState<Board>(createInitialBoard)
-  const [selectedSquare, setSelectedSquare] = useState<{ row: number; col: number } | null>(null)
-  const [draggedPiece, setDraggedPiece] = useState<{ row: number; col: number } | null>(null)
+  const [board, setBoard] = useState<Board>(createInitialBoard);
+  const [selectedSquare, setSelectedSquare] = useState<{
+    row: number;
+    col: number;
+  } | null>(null);
+  const [draggedPiece, setDraggedPiece] = useState<{
+    row: number;
+    col: number;
+  } | null>(null);
 
   const handleSquareClick = useCallback(
     (row: number, col: number) => {
       if (selectedSquare) {
         // Move piece to clicked square
-        const newBoard = board.map((r) => [...r])
-        const piece = newBoard[selectedSquare.row][selectedSquare.col]
+        const newBoard = board.map((r) => [...r]);
+        const piece = newBoard[selectedSquare.row][selectedSquare.col];
 
-        newBoard[selectedSquare.row][selectedSquare.col] = null
-        newBoard[row][col] = piece
+        newBoard[selectedSquare.row][selectedSquare.col] = null;
+        newBoard[row][col] = piece;
 
-        setBoard(newBoard)
-        setSelectedSquare(null)
+        setBoard(newBoard);
+        setSelectedSquare(null);
       } else if (board[row][col]) {
         // Select piece
-        setSelectedSquare({ row, col })
+        setSelectedSquare({ row, col });
       }
     },
-    [board, selectedSquare],
-  )
+    [board, selectedSquare]
+  );
 
-  const handleDragStart = useCallback((e: React.DragEvent, row: number, col: number) => {
-    setDraggedPiece({ row, col })
-    setSelectedSquare({ row, col })
-    e.dataTransfer.effectAllowed = "move"
-  }, [])
+  const handleDragStart = useCallback(
+    (e: React.DragEvent, row: number, col: number) => {
+      setDraggedPiece({ row, col });
+      setSelectedSquare({ row, col });
+      e.dataTransfer.effectAllowed = "move";
+    },
+    []
+  );
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault()
-    e.dataTransfer.dropEffect = "move"
-  }, [])
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  }, []);
 
   const handleDrop = useCallback(
     (e: React.DragEvent, targetRow: number, targetCol: number) => {
-      e.preventDefault()
+      e.preventDefault();
 
       if (draggedPiece) {
-        const newBoard = board.map((r) => [...r])
-        const piece = newBoard[draggedPiece.row][draggedPiece.col]
+        const newBoard = board.map((r) => [...r]);
+        const piece = newBoard[draggedPiece.row][draggedPiece.col];
 
-        newBoard[draggedPiece.row][draggedPiece.col] = null
-        newBoard[targetRow][targetCol] = piece
+        newBoard[draggedPiece.row][draggedPiece.col] = null;
+        newBoard[targetRow][targetCol] = piece;
 
-        setBoard(newBoard)
-        setDraggedPiece(null)
-        setSelectedSquare(null)
+        setBoard(newBoard);
+        setDraggedPiece(null);
+        setSelectedSquare(null);
       }
     },
-    [board, draggedPiece],
-  )
+    [board, draggedPiece]
+  );
 
   const resetBoard = () => {
-    setBoard(createInitialBoard())
-    setSelectedSquare(null)
-    setDraggedPiece(null)
-  }
+    setBoard(createInitialBoard());
+    setSelectedSquare(null);
+    setDraggedPiece(null);
+  };
 
   return (
     <div className="flex flex-col items-center gap-6">
@@ -172,8 +202,8 @@ export default function ChessBoard() {
           <div className="grid grid-cols-8 border-4 border-amber-900 shadow-2xl">
             {board.map((row, rowIndex) =>
               row.map((piece, colIndex) => {
-                const isLight = (rowIndex + colIndex) % 2 === 0
-                const isHighlighted = selectedSquare !== null
+                const isLight = (rowIndex + colIndex) % 2 === 0;
+                const isHighlighted = selectedSquare !== null;
 
                 return (
                   <Square
@@ -188,8 +218,8 @@ export default function ChessBoard() {
                     row={rowIndex}
                     col={colIndex}
                   />
-                )
-              }),
+                );
+              })
             )}
           </div>
 
@@ -234,5 +264,5 @@ export default function ChessBoard() {
         Reset Board
       </button>
     </div>
-  )
+  );
 }

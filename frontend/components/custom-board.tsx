@@ -27,14 +27,13 @@ export function CustomBoard({
 }: CustomBoardProps) {
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
+    // e.dataTransfer.dropEffect = "move";
   }, []);
 
   const handleDrop = useCallback(
     (e: React.DragEvent, row: number, col: number) => {
       e.preventDefault();
       const pieceData = e.dataTransfer.getData("application/json");
-
       if (pieceData) {
         try {
           const piece = JSON.parse(pieceData) as ChessPiece & {
